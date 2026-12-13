@@ -6,10 +6,13 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import za.co.sfh.stocklistener.journal.CycleContext;
+import za.co.sfh.stocklistener.journal.TimeOfDay;
 import za.co.sfh.stocklistener.journal.TradeDirection;
 import za.co.sfh.stocklistener.journal.TradeJournalService;
 import za.co.sfh.stocklistener.persistence.entities.TradeJournalEntity;
 import za.co.sfh.stocklistener.signals.PatternType;
+
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -33,6 +36,8 @@ public class TradeJournalController {
         model.addAttribute("setups", patternOptions());
         model.addAttribute("timeframes", List.of("1m", "2m", "5m", "15m", "30m", "1h", "Daily"));
         model.addAttribute("cycleContexts", CycleContext.values());
+        model.addAttribute("timesOfDay", TimeOfDay.values());
+        model.addAttribute("setupRatings", List.of("A", "B", "C", "D"));
         model.addAttribute("today", LocalDate.now());
         return "journal";
     }
@@ -46,6 +51,8 @@ public class TradeJournalController {
         model.addAttribute("setups", patternOptions());
         model.addAttribute("timeframes", List.of("1m", "2m", "5m", "15m", "30m", "1h", "Daily"));
         model.addAttribute("cycleContexts", CycleContext.values());
+        model.addAttribute("timesOfDay", TimeOfDay.values());
+        model.addAttribute("setupRatings", List.of("A", "B", "C", "D"));
         model.addAttribute("today", LocalDate.now());
         return "journal";
     }
@@ -65,10 +72,13 @@ public class TradeJournalController {
         entry.setSetup(form.getSetup());
         entry.setTimeframe(form.getTimeframe());
         entry.setCycleContext(form.getCycleContext());
+        entry.setTimeOfDay(form.getTimeOfDay());
         entry.setFollowedPlan(form.isFollowedPlan());
         entry.setScreenshotUrl(blank(form.getScreenshotUrl()));
         entry.setWhatWentWell(blank(form.getWhatWentWell()));
         entry.setWhatToImprove(blank(form.getWhatToImprove()));
+        entry.setRvol(form.getRvol() != null ? BigDecimal.valueOf(form.getRvol()).setScale(2, RoundingMode.HALF_UP) : null);
+        entry.setSetupRating(blank(form.getSetupRating()));
 
         journalService.save(entry);
         ra.addFlashAttribute("saved", true);
@@ -97,7 +107,9 @@ public class TradeJournalController {
 
     public static class TradeForm {
         private Long id;
-        private LocalDate tradeDate;
+        @DateTimeFormat(pattern = "yyyy-MM-dd")
+        private LocalDate tradeDate = LocalDate.now();
+        private TimeOfDay timeOfDay;
         private String ticker;
         private TradeDirection direction = TradeDirection.LONG;
         private Double entryPrice;
@@ -110,11 +122,14 @@ public class TradeJournalController {
         private String screenshotUrl;
         private String whatWentWell;
         private String whatToImprove;
+        private Double rvol;
+        private String setupRating;
 
         public static TradeForm from(TradeJournalEntity e) {
             TradeForm f = new TradeForm();
             f.id = e.getId();
             f.tradeDate = e.getTradeDate();
+            f.timeOfDay = e.getTimeOfDay();
             f.ticker = e.getTicker();
             f.direction = e.getDirection();
             f.entryPrice = e.getEntryPrice() != null ? e.getEntryPrice().doubleValue() : null;
@@ -127,6 +142,8 @@ public class TradeJournalController {
             f.screenshotUrl = e.getScreenshotUrl();
             f.whatWentWell = e.getWhatWentWell();
             f.whatToImprove = e.getWhatToImprove();
+            f.rvol = e.getRvol() != null ? e.getRvol().doubleValue() : null;
+            f.setupRating = e.getSetupRating();
             return f;
         }
 
@@ -158,5 +175,11 @@ public class TradeJournalController {
         public void setWhatWentWell(String whatWentWell) { this.whatWentWell = whatWentWell; }
         public String getWhatToImprove() { return whatToImprove; }
         public void setWhatToImprove(String whatToImprove) { this.whatToImprove = whatToImprove; }
+        public TimeOfDay getTimeOfDay() { return timeOfDay; }
+        public void setTimeOfDay(TimeOfDay timeOfDay) { this.timeOfDay = timeOfDay; }
+        public Double getRvol() { return rvol; }
+        public void setRvol(Double rvol) { this.rvol = rvol; }
+        public String getSetupRating() { return setupRating; }
+        public void setSetupRating(String setupRating) { this.setupRating = setupRating; }
     }
 }

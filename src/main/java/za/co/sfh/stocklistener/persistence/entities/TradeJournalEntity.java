@@ -3,6 +3,7 @@ package za.co.sfh.stocklistener.persistence.entities;
 import jakarta.persistence.*;
 import lombok.*;
 import za.co.sfh.stocklistener.journal.CycleContext;
+import za.co.sfh.stocklistener.journal.TimeOfDay;
 import za.co.sfh.stocklistener.journal.TradeDirection;
 
 import java.math.BigDecimal;
@@ -27,6 +28,10 @@ public class TradeJournalEntity {
 
     @Column(name = "trade_date", nullable = false)
     private LocalDate tradeDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "time_of_day", length = 20)
+    private TimeOfDay timeOfDay;
 
     @Column(nullable = false, length = 20)
     private String ticker;
@@ -65,6 +70,12 @@ public class TradeJournalEntity {
 
     @Column(name = "what_to_improve", length = 1000)
     private String whatToImprove;
+
+    @Column(name = "rvol", precision = 5, scale = 2)
+    private BigDecimal rvol;
+
+    @Column(name = "setup_rating", length = 1)
+    private String setupRating;
 
     @Column(name = "signal_id", length = 36)
     private String signalId;

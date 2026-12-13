@@ -98,7 +98,17 @@
         <div class="row g-2 mb-2">
           <div class="col-6 col-md-2">
             <label class="form-label" data-bs-toggle="tooltip" title="The date the trade was taken (New York time).">Date</label>
-            <input type="date" th:field="*{tradeDate}" class="form-control form-control-sm" required/>
+            <input type="text" id="tradeDate" name="tradeDate"
+                   th:value="${#temporals.format(form.tradeDate, 'yyyy-MM-dd')}"
+                   class="form-control form-control-sm" placeholder="YYYY-MM-DD" required/>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" data-bs-toggle="tooltip" title="The session of the day during which the trade was taken.">Time of Day</label>
+            <select th:field="*{timeOfDay}" class="form-select form-select-sm">
+              <option value="">Select...</option>
+              <option th:each="tod : ${timesOfDay}" th:value="${tod}" th:text="${tod.label}"
+                      th:selected="${tod == form.timeOfDay}"></option>
+            </select>
           </div>
           <div class="col-6 col-md-2">
             <label class="form-label" data-bs-toggle="tooltip" title="The ticker symbol — e.g. AAPL, SPY, QQQ.">Ticker</label>
@@ -119,9 +129,24 @@
             <label class="form-label" data-bs-toggle="tooltip" title="Your stop-loss level — the price where you exit to cap the loss.">Stop</label>
             <input type="number" th:field="*{stopPrice}" class="form-control form-control-sm" step="0.01" min="0" required/>
           </div>
+        </div>
+
+        <div class="row g-2 mb-2">
           <div class="col-6 col-md-2">
             <label class="form-label" data-bs-toggle="tooltip" title="The price at which you exited. Leave blank if the trade is still open.">Exit (optional)</label>
             <input type="number" th:field="*{exitPrice}" class="form-control form-control-sm" step="0.01" min="0"/>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" data-bs-toggle="tooltip" title="Relative Volume (0–10): how today's volume compares to the average. Higher = more unusual activity.">RVOL</label>
+            <input type="number" th:field="*{rvol}" class="form-control form-control-sm" step="0.01" min="0" max="10" placeholder="0.00–10.00"/>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" data-bs-toggle="tooltip" title="Your honest grade for how clean this setup was. A = textbook, D = borderline.">Setup Rating</label>
+            <select th:field="*{setupRating}" class="form-select form-select-sm">
+              <option value="">Select...</option>
+              <option th:each="sr : ${setupRatings}" th:value="${sr}" th:text="${sr}"
+                      th:selected="${sr == form.setupRating}"></option>
+            </select>
           </div>
         </div>
 
@@ -188,17 +213,18 @@
       <table class="table table-sm mb-0">
         <thead>
           <tr>
-            <th>Date</th><th>Ticker</th><th>Dir</th><th>Entry</th><th>Stop</th>
-            <th>Exit</th><th>P&amp;L %</th><th>Setup</th><th>TF</th><th>Context</th>
+            <th>Date</th><th>ToD</th><th>Ticker</th><th>Dir</th><th>Entry</th><th>Stop</th>
+            <th>Exit</th><th>P&amp;L %</th><th>RVOL</th><th>Rating</th><th>Setup</th><th>TF</th><th>Context</th>
             <th>Plan?</th><th>Chart</th><th>Went Well</th><th>Improve</th><th></th>
           </tr>
         </thead>
         <tbody>
           <tr th:if="${#lists.isEmpty(entries)}">
-            <td colspan="15" class="text-center py-4" style="color:#484f58;">No trades logged yet.</td>
+            <td colspan="18" class="text-center py-4" style="color:#484f58;">No trades logged yet.</td>
           </tr>
           <tr th:each="e : ${entries}">
-            <td th:text="${e.tradeDate}" style="white-space:nowrap;"></td>
+            <td th:text="${#temporals.format(e.tradeDate, 'yyyy-MM-dd')}" style="white-space:nowrap; color:#e6edf3;"></td>
+            <td th:text="${e.timeOfDay != null} ? ${e.timeOfDay.label} : '-'" style="color:#8b949e; white-space:nowrap;"></td>
             <td><strong th:text="${e.ticker}" style="color:#e6edf3;"></strong></td>
             <td>
               <span th:classappend="${e.direction.name() == 'LONG'} ? 'badge badge-long' : 'badge badge-short'"
@@ -210,13 +236,13 @@
             <td>
               <span th:if="${e.exitPrice == null}" class="badge badge-open">OPEN</span>
               <span th:if="${e.exitPrice != null}">
-                <span th:with="pnl=${e.direction.name() == 'LONG'}
-                                    ? (e.exitPrice - e.entryPrice) / e.entryPrice * 100
-                                    : (e.entryPrice - e.exitPrice) / e.entryPrice * 100"
+                <span th:with="pnl=${e.direction.name() == 'LONG' ? (e.exitPrice - e.entryPrice) / e.entryPrice * 100 : (e.entryPrice - e.exitPrice) / e.entryPrice * 100}"
                       th:classappend="${pnl >= 0} ? 'pnl-pos' : 'pnl-neg'"
                       th:text="${(pnl >= 0) ? '+' : ''} + ${#numbers.formatDecimal(pnl, 1, 2)} + '%'"></span>
               </span>
             </td>
+            <td th:text="${e.rvol != null} ? ${#numbers.formatDecimal(e.rvol, 1, 2)} : '-'" style="color:#8b949e;"></td>
+            <td th:text="${e.setupRating != null} ? ${e.setupRating} : '-'" style="color:#ffa657; font-weight:600;"></td>
             <td th:text="${e.setup}" style="color:#e6edf3;"></td>
             <td th:text="${e.timeframe != null} ? ${e.timeframe} : '-'" style="color:#8b949e;"></td>
             <td th:text="${e.cycleContext != null} ? ${e.cycleContext.label} : '-'" style="color:#8b949e;"></td>
@@ -258,13 +284,14 @@
 
 </div>
 <script>
-  flatpickr('#tradeDate', {
-    dateFormat: 'Y-m-d',
-    allowInput: true
-  });
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el =>
     new bootstrap.Tooltip(el, { trigger: 'hover', placement: 'top' })
   );
+  flatpickr('#tradeDate', {
+    dateFormat: 'Y-m-d',
+    allowInput: true,
+    defaultDate: document.getElementById('tradeDate').value || 'today'
+  });
 </script>
 </body>
 </html>
